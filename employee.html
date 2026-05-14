@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Dashboard - Sari-Sari Store</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/employee.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.3/dist/umd/supabase.js"></script>
+</head>
+<body>
+    <script src="js/supabase-config.js"></script>
+    <div class="main-header">
+        <i class="fas fa-store"></i> Sari-Sari Store Management System
+    </div>
+    <div class="dashboard">
+        <div class="sidebar" id="employeeSidebar" onclick="handleSidebarClick(event)">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-user"></i> Employee Panel</h2>
+            </div>
+            <div class="menu-item">
+                <div class="menu-link active" data-page="employee-dashboard" onclick="showPage('employee-dashboard', this)">
+                    <div class="left"><i class="fas fa-home"></i> Dashboard</div>
+                </div>
+            </div>
+            <div class="menu-item">
+                <div class="menu-link" data-page="employee-processing" onclick="showPage('employee-processing', this)">
+                    <div class="left"><i class="fas fa-cash-register"></i> Processing</div>
+                </div>
+            </div>
+            <div class="menu-item dropdown">
+                <div class="menu-link" onclick="toggleMenuDropdown('empInventorySubmenu', this)">
+                    <div class="left"><i class="fas fa-warehouse"></i> Inventory</div>
+                    <i class="fas fa-chevron-down arrow"></i>
+                </div>
+                <div class="submenu" id="empInventorySubmenu">
+                    <div class="submenu-item" id="emp-inv-all" onclick="showEmpInventoryPage('all')">All</div>
+                    <div class="submenu-item" id="emp-inv-food" onclick="showEmpInventoryPage('food')">Food</div>
+                    <div class="submenu-item" id="emp-inv-beverages" onclick="showEmpInventoryPage('beverages')">Beverages</div>
+                    <div class="submenu-item" id="emp-inv-school" onclick="showEmpInventoryPage('school supplies')">School Supplies</div>
+                    <div class="submenu-item" id="emp-inv-household" onclick="showEmpInventoryPage('household')">Household</div>
+                </div>
+            </div>
+            <div class="menu-item" data-page="employee-expired">
+                <div class="menu-link" onclick="showPage('employee-expired', this)">
+                    <div class="left"><i class="fas fa-exclamation-triangle"></i> Expired Products</div>
+                </div>
+            </div>
+        </div>
+        <div class="main-content" id="mainContent">
+            <div class="header">
+                <h1 id="employeePageTitle">Dashboard</h1>
+                <div class="user-info">
+                    <span class="welcome-text">Welcome, <strong id="employeeName">Employee</strong></span>
+                    <div class="avatar-container">
+                        <div class="avatar" onclick="toggleAvatarMenu()">E</div>
+                        <div class="avatar-menu" id="avatarMenu">
+                            <button onclick="openLogoutModal()">
+                                <i class="fas fa-sign-out-alt"></i> Logout
+                            </button>
+                        </div>
+                    </div>
+                </div>  
+            </div>
+
+            <div class="page active" id="employee-dashboard">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Products</h3>
+                        <div class="value all" id="empTotalProducts">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Low Stock</h3>
+                        <div class="value month" id="empLowStock">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Out of Stock</h3>
+                        <div class="value today" id="empOutOfStock">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="employee-processing">
+                <div class="processing-container">
+                    <div class="processing-form">
+                        <h3><i class="fas fa-cart-plus"></i> Add to Cart</h3>
+                        <div class="form-group">
+                            <label>Product Name / Barcode</label>
+                            <input type="text" id="empProductName" list="productSuggestions" placeholder="Enter product name or barcode" onchange="searchProductByName()">
+                            <datalist id="productSuggestions"></datalist>
+                            <small class="error-text" id="empProductNameError" style="display: none;"></small>
+                        </div>
+                        <input type="hidden" id="empProductId">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Category</label>
+                                <input type="text" id="empProductCategory" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>Price</label>
+                                <input type="text" id="empProductPrice" readonly>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Available Stock</label>
+                                <input type="text" id="empProductStock" readonly>
+                            </div>
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="empProductQty" value="1" min="1" onchange="validateEmpQuantity(this)">
+                                <small class="error-text" id="empProductQtyError" style="display: none;"></small>
+                            </div>
+                        </div>
+                        <button class="btn" onclick="addToCart()" style="width: 100%; margin-top: 10px;">
+                            <i class="fas fa-plus"></i> Add to Cart
+                        </button>
+                    </div>
+                    <div class="cart-items">
+                        <h3><i class="fas fa-shopping-cart"></i> Cart</h3>
+                        <div class="cart-item cart-header">
+                            <span>Name</span>
+                            <span>Category</span>
+                            <span>Price</span>
+                            <span>Qty</span>
+                            <span>Total</span>
+                            <span>Action</span>
+                        </div>
+                        <div id="cartItemsContainer"></div>
+                        <div class="cart-total">
+                            Grand Total: ₱<span id="grandTotal">0.00</span>
+                        </div>
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label>Cash Amount</label>
+                            <input type="number" id="cashAmount" placeholder="Enter cash amount" min="0" step="0.01" oninput="calculateChange()">
+                            <small class="error-text" id="cashAmountError" style="color: red; font-size: 11px; display: none;">Cash Amount is Insufficient</small>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; padding: 10px 0; font-size: 16px; font-weight: bold;">
+                            <span>Change:</span>
+                            <span>₱<span id="changeAmount">0.00</span></span>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-danger" onclick="clearCart()">Clear Cart</button>
+                            <button class="btn btn-success" onclick="sellProducts()">Sell Products</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="employee-inventory">
+                <div class="card">
+                    <h2><i class="fas fa-warehouse"></i> Inventory</h2>
+                    <div class="subcategory-filter-tabs" id="empSubcategoryFilterTabs">
+                    </div>
+                    <div class="search-box">
+                        <input type="text" id="empInventorySearch" placeholder="Search by name or barcode..." onkeyup="filterEmpInventorySearch()">
+                        <select id="empInventoryStatusFilter" onchange="renderEmpInventoryTable()" style="margin-left: 10px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;">
+                            <option value="">All Status</option>
+                            <option value="in-stock">In Stock</option>
+                            <option value="low-stock">Low Stock</option>
+                            <option value="no-stock">No Stock</option>
+                        </select>
+                        <select id="empInventorySort" onchange="renderEmpInventoryTable()" style="margin-left: 10px;">
+                            <option value="">Sort by</option>
+                            <option value="name">By Name</option>
+                            <option value="price-asc">By Price (Low to High)</option>
+                            <option value="price-desc">By Price (High to Low)</option>
+                            <option value="quantity-asc">By Quantity (Low to High)</option>
+                            <option value="quantity-desc">By Quantity (High to Low)</option>
+                            <option value="expiry-asc">By Expiry Date (Oldest)</option>
+                            <option value="expiry-desc">By Expiry Date (Newest)</option>
+                        </select>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Barcode</th>
+                                    <th>Name</th>
+                                    <th>Category</th>
+                                    <th>Price</th>
+                                    <th>Quantity</th>
+                                    <th>Expiry Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="empInventoryTableBody">
+                            </tbody>
+                            <tfoot id="empInventoryTableFoot">
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="employee-expired">
+                <div class="card">
+                    <h2><i class="fas fa-exclamation-triangle"></i> Expired Products</h2>
+                    <div class="search-box">
+                        <input type="text" id="empExpiredSearch" placeholder="Search by product name..." onkeyup="renderEmpExpiredTable()">
+                        <select id="empExpiredStatusFilter" onchange="renderEmpExpiredTable()" style="margin-left: 10px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;">
+                            <option value="all">All</option>
+                            <option value="handling">Handling</option>
+                            <option value="handling_food">Handling - Food</option>
+                            <option value="handling_beverages">Handling - Beverages</option>
+                            <option value="handling_school supplies">Handling - School Supplies</option>
+                            <option value="handling_household">Handling - Household</option>
+                            <option value="handled">Handled</option>
+                            <option value="handled_food">Handled - Food</option>
+                            <option value="handled_beverages">Handled - Beverages</option>
+                            <option value="handled_school supplies">Handled - School Supplies</option>
+                            <option value="handled_household">Handled - Household</option>
+                        </select>
+                        <select id="empExpiredSort" onchange="renderEmpExpiredTable()" style="margin-left: 10px; padding: 12px 15px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px;">
+                            <option value="">Sort by</option>
+                            <option value="status-pending">Status (Handling First)</option>
+                            <option value="status-handled">Status (Handled First)</option>
+                            <option value="quantity-asc">Quantity (Low to High)</option>
+                            <option value="quantity-desc">Quantity (High to Low)</option>
+                            <option value="expiry-asc">Expiry Date (Oldest)</option>
+                            <option value="expiry-desc">Expiry Date (Newest)</option>
+                            <option value="name-asc">Name (A-Z)</option>
+                            <option value="name-desc">Name (Z-A)</option>
+                        </select>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Product Name</th>
+                                    <th>Category</th>
+                                    <th>Quantity</th>
+                                    <th>Price</th>
+                                    <th>Expiry Date</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="empExpiredTableBody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="logoutModal">
+        <div class="modal-content" style="max-width: 380px;">
+            <div class="modal-header">
+                <h2>Logout</h2>
+                <button class="modal-close" onclick="closeLogoutModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to logout?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeLogoutModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmLogout()">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="confirmModal">
+        <div class="modal-content" style="max-width: 380px;">
+            <div class="modal-header">
+                <h2 id="confirmModalTitle">Confirm</h2>
+                <button class="modal-close" onclick="closeConfirmModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmModalMessage">Are you sure?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeConfirmModal()">Cancel</button>
+                <button class="btn btn-danger" onclick="executeConfirmAction()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="successModal">
+        <div class="modal-content" style="max-width: 380px;">
+            <div class="modal-header">
+                <h2>Success</h2>
+                <button class="modal-close" onclick="closeSuccessModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="successModalMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeSuccessModal()">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="expiredPopupModal">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h2><i class="fas fa-exclamation-triangle"></i> Expired Products Alert</h2>
+                <button class="modal-close" onclick="closeExpiredPopupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="expiredPopupMessage"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="showExpiredProductsPage()">View Expired Products</button>
+                <button class="btn" onclick="closeExpiredPopupModal()" style="background: #6c757d;">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/employee.js"></script>
+</body>
+</html>
